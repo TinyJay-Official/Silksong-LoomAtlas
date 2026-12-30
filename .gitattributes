@@ -1,0 +1,4 @@
+* text=auto eol=lf
+/Data/* -text
+/Mod/Portraits.tsv -text
+/ThirdParty/* -text
