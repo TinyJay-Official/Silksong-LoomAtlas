@@ -6,6 +6,8 @@
 
 **[下载 Windows 一键安装包](https://github.com/TinyJay-Official/Silksong-LoomAtlas/releases/latest/download/LoomAtlas-0.9.14.9-Windows-x64.zip)**　·　[版本说明及校验文件](https://github.com/TinyJay-Official/Silksong-LoomAtlas/releases/latest)　·　[完整使用说明](USAGE.txt)
 
+📺 **[去 B 站看视频](https://www.bilibili.com/video/BV1AR2MzhEzC)**　如果「织途」帮你少走了弯路，欢迎关注 **小洁随笔**，顺手给视频来个**一键三连**（点赞、投币、收藏）。谢谢支持！
+
 > 适用 Windows x64、Steam 直装版，游戏修订号 33502。下方截图含区域与任务剧透。[跳到安装步骤](#三步安装)
 
 ![织途地图缩放至钟心镇周边，左侧列出长椅、面具碎片与丝线轴的收集进度](docs/screenshots/atlas.png)
