@@ -1,12 +1,43 @@
 # 织途 · LoomAtlas
 
-《空洞骑士：丝之歌》中文互动地图模组。打开地图就能查找收集品、核对任务进度、查看取景图，并在全图与探索模式之间切换。由小洁随笔发布。
+**《空洞骑士：丝之歌》中文互动地图**　·　小洁随笔
+
+还差一块面具碎片？按 **M** 打开地图，隐藏已完成的点位，再对照实景图找路。卡在「育巢盛宴」时，按 **Q** 就能查看还缺多少材料、该带哪些工具。
 
 **[下载 Windows 一键安装包](https://github.com/TinyJay-Official/Silksong-LoomAtlas/releases/latest/download/LoomAtlas-0.9.14.9-Windows-x64.zip)**　·　[版本说明及校验文件](https://github.com/TinyJay-Official/Silksong-LoomAtlas/releases/latest)　·　[完整使用说明](USAGE.txt)
 
-> 适用 Windows x64、Steam 直装版、游戏修订号 33502。首次安装默认显示全图，含探索剧透。想保留探索体验，可在进入地图前按 F1 切到探索模式。
+> 适用 Windows x64、Steam 直装版，游戏修订号 33502。下方截图含区域与任务剧透。[跳到安装步骤](#三步安装)
+
+![织途地图缩放至钟心镇周边，左侧列出长椅、面具碎片与丝线轴的收集进度](docs/screenshots/atlas.png)
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/quests.png"><img src="docs/screenshots/quests.png" alt="育巢盛宴任务面板按材料显示已收集数量、缺口和推荐工具" width="100%"></a><br>
+      <strong>任务追踪</strong> · 看还差多少材料，该用哪种工具。
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/guide.png"><img src="docs/screenshots/guide.png" alt="长针的地图位置和实景图，右侧附带获取提示" width="100%"></a><br>
+      <strong>实景攻略</strong> · 点开长针的获取地点，对照实景找入口。
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/route.png"><img src="docs/screenshots/route.png" alt="角色奔跑时，青色光点在游戏场景中指示前进方向" width="100%"></a><br>
+      <strong>场景引路</strong> · 跟着青色光点前进，少走岔路。
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/minimap.png"><img src="docs/screenshots/minimap.png" alt="机枢核心长椅旁，右上角小地图显示当前位置和周围通道" width="100%"></a><br>
+      <strong>随身小地图</strong> · 按 F10，边跑图边看附近的通道。
+    </td>
+  </tr>
+</table>
+
+<sub>截图取自织途不同开发版本的实机测试，点击可查看大图。界面细节和收集进度会因版本与存档而异。</sub>
 
 ## 三步安装
+
+首次安装默认显示全图。想保留探索体验，可在打开地图前按 **F1** 切到探索模式。
 
 1. 退出游戏。在 Releases 下载 **LoomAtlas-0.9.14.9-Windows-x64.zip**，完整解压到独立文件夹。GitHub 自动生成的 Source code 压缩包只供开发者使用。
 2. 双击 **安装织途.exe**。只有一份符合条件的游戏时自动安装。找不到或发现多份时，选择平时使用的 `Hollow Knight Silksong.exe`。
