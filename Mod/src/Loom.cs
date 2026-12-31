@@ -62,7 +62,7 @@ public sealed partial class PathNode {
 }
 public enum Corner {左上,右上,左下,右下}
 public enum Chord {跳跃,攻击,冲刺,投掷}
-[BepInPlugin("local.loomatlas","织途 · 互动地图","0.9.14.9")]
+[BepInPlugin("local.loomatlas","织途 · 互动地图","0.9.15.1")]
 [BepInDependency("com.bepis.bepinex.configurationmanager",BepInDependency.DependencyFlags.SoftDependency)]
 public sealed partial class Atlas:BaseUnityPlugin {
     internal static Atlas inst;
@@ -249,6 +249,14 @@ public sealed partial class Atlas:BaseUnityPlugin {
         dirty=true;Save();Refilter();
     }
     void Say(string s){say=s;until=now+2.1f;}
+    // Local, single-shot milestones help distinguish setup from a usable map.
+    // Never log the slot, scene, key pressed, user or machine identifiers.
+    bool gameReadySeen, openRequestedSeen, blockedSeen, mapOpenedSeen;
+    void Milestone(ref bool seen,string code){
+        if(seen)return;
+        seen=true;
+        try{ Logger.LogInfo("织途自检 "+code); }catch{}
+    }
     void Update(){
         try{
             PollSave();
@@ -281,7 +289,11 @@ public sealed partial class Atlas:BaseUnityPlugin {
             if(!opened && target!=null)CheckArrival();
             if(!opened)Track();
             if(dirty && now>=saveAt && !historyWriter.Busy)Save();
-            if(!settings && Application.isFocused)Controls();
+            if(!settings && Application.isFocused){
+                if(!gameReadySeen && !opened && native!=null && !gm.IsInSceneTransition && Time.timeScale>0 && !gm.isPaused)
+                    Milestone(ref gameReadySeen,"gameplay_ready");
+                Controls();
+            }
             PollPhoto();
             if(pieces.Count>20 && !moved && !gm.IsInSceneTransition && (opened || Time.timeScale>0))WarmDisplay();
         }catch(Exception e){if(opened)Close();Logger.LogError(e.GetType().Name);enabled=false;patches.UnpatchSelf();}

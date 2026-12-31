@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '0.9.14.9'
+VERSION = '0.9.15.1'
 ASSET = 'LoomAtlas-' + VERSION + '-Windows-x64'
 PREFIX = 'BepInEx/config/LoomAtlas/'
 MOD = 'BepInEx/plugins/LoomAtlas.dll'
@@ -27,7 +27,8 @@ INPUTS = {
     'bep.zip': 'F752CE4E838F4C305B9DA1404B6745F2CFF23B8BFD494F79F0C84D0A01F59B46',
     'manager.zip': '1159E92D27B6989CE08894444B43915EF46BAB32661B9ADF3C03FFDA02F08880',
     'manager-src.zip': 'D040E5AC69830230B487C30B4EFEA946C2D46BFD3BA76908478144EA4CE57400',
-    'Scenery.zip': '85895F3ED7EC0DD5267A30EE6DD000CEC2F8788B4C6E382E276D8F340822FB59',
+    'Scenery.zip': '6E68CEB2C5605C57F79743ED7AE2C0D03A258C92441C95F37C239145DA2D69F9',
+    'Archive.zip': '8FE404A046439C4CEB0EB42CC14481AE9C8B2478013BBBB858E371B91BAA6942',
 }
 STARTUP = b'''<?xml version="1.0" encoding="utf-8"?>
 <configuration>
@@ -97,20 +98,27 @@ def package_files(inputs, data):
         for name in sorted(expected):
             require(re.fullmatch(re.escape(PREFIX) + r'loom-scenes/[\w-]+\.jpg', name), 'Invalid photo name')
             lines.append(manifest_line('scenes', name, z.read(name)))
+    # Supplemental captures are verified and kept in the package only.
+    shutil.copyfile(inputs / 'Archive.zip', data / 'Archive.zip')
+    with zipfile.ZipFile(data / 'Archive.zip') as z:
+        require(len(z.namelist()) == len(set(z.namelist())) == 479, 'Incorrect supplements')
+        for name in sorted(z.namelist()):
+            require(re.fullmatch(re.escape(PREFIX) + r'field-photos/[\w-]+\.jpg', name), 'Invalid supplement')
+            lines.append(manifest_line('extra', name, z.read(name)))
     (data / 'Files.tsv').write_bytes(('\r\n'.join(lines) + '\r\n').encode('utf-8'))
 
 
 def installer(out, generated):
     data = out / 'data'
     values = dict(Game=GAME, Maps=MAPS, Version=VERSION, Revision='33502',
-                  Catalog=digest(data / 'Files.tsv'), Scenes=4173, Links=4300,
+                  Catalog=digest(data / 'Files.tsv'), Scenes=4173, History=479, Links=4300,
                   Pins=2239, Visible=2237, Active=4286, Preview=4159, Total=2323)
     lines = ['namespace LoomOffline {', 'internal static class Bundle {']
     for name, val in values.items():
         kind = 'string' if isinstance(val, str) else 'int'
         lines.append(f'internal const {kind} {name} = {json.dumps(val)};')
     lines.append('internal static string Digest(string file) {')
-    for file in ('Components.zip', 'Scenery.zip'):
+    for file in ('Components.zip', 'Scenery.zip', 'Archive.zip'):
         lines.append(f'if (file == "{file}") return "{digest(data / file)}";')
     lines.extend(['return "";', '}', '}', '}'])
     generated.write_text('\n'.join(lines), encoding='utf-8')
@@ -118,7 +126,8 @@ def installer(out, generated):
     refs = ['System', 'System.Core', 'System.Drawing', 'System.Windows.Forms',
             'System.IO.Compression', 'System.Web.Extensions']
     sources = [ROOT / 'Installer' / n for n in ('Package.cs', 'Commands.cs', 'Detect.cs',
-                                                'Transaction.cs', 'InstallerForm.cs')]
+                                                'Transaction.cs', 'InstallerForm.cs', 'RunLog.cs',
+                                                'Diagnosis.cs', 'DiagnosticReport.cs', 'ReportForm.cs')]
     for name, switch in [('安装织途.exe', []), ('卸载织途.exe', ['/define:REMOVE'])]:
         subprocess.run([compiler, '/nologo', '/optimize+', '/platform:x64', '/target:winexe',
                         '/codepage:65001', '/out:' + str(out / name), *switch,
@@ -127,14 +136,14 @@ def installer(out, generated):
     audit = subprocess.run([out / '安装织途.exe', '--audit', '--json'], check=True,
                            capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
     status = json.loads(audit.stdout)
-    require(status['status'] == 'PACKAGE_OK' and status['checkedFiles'] == 4195, 'Audit failed')
+    require(status['status'] == 'PACKAGE_OK' and status['checkedFiles'] == 4674, 'Audit failed')
     print('Verified', status['checkedFiles'], 'files,', status['illustratedPoints'], 'illustrated points')
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--game', required=True, type=Path, help='Game root with BepInEx 5')
-    cli.add_argument('--inputs', required=True, type=Path, help='Five pinned ZIPs (see BUILD.md)')
+    cli.add_argument('--inputs', required=True, type=Path, help='Six pinned ZIPs (see BUILD.md)')
     cli.add_argument('--out', type=Path, default=ROOT / 'Build')
     args = cli.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)
@@ -162,6 +171,8 @@ def main():
         shutil.copyfile(args.inputs / 'manager-src.zip', out / 'licenses/ConfigurationManager-18.3-source.zip')
         (out / '使用说明.txt').write_text((ROOT / 'USAGE.txt').read_text(encoding='utf-8'),
                                         encoding='utf-8-sig', newline='\r\n')
+        shutil.copyfile(ROOT / 'AI-INSTALL.md', out / 'AI-INSTALL.md')
+        shutil.copyfile(ROOT / 'Data/unillustrated.tsv', out / '缺图说明.tsv')
         with zipfile.ZipFile(root / 'result.zip', 'w') as z:
             for f in sorted(out.rglob('*')):
                 if f.is_file():
@@ -174,4 +185,3 @@ def main():
 
 if __name__ == '__main__':
     main()
-

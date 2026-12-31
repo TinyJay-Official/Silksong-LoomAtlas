@@ -13,7 +13,8 @@ using System.Reflection;
 [assembly: AssemblyCompany("LoomAtlas")]
 [assembly: AssemblyProduct("织途 · 互动地图")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("0.9.14.9")]
+[assembly: AssemblyFileVersion("0.9.15.1")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2")]
 
 namespace LoomOffline {
     sealed partial class Setup {
@@ -49,34 +50,14 @@ namespace LoomOffline {
             if(copy.ContainsKey("backup"))copy["backup"]=SafeLocation(Convert.ToString(copy["backup"]));
             return new JavaScriptSerializer().Serialize(copy);
         }
-        void LogCheck(){
-            string path=FileAt("BepInEx/LogOutput.log");NoLinks(path);
-            if(!File.Exists(path)){Done("NO_LOG","没有运行日志。文件验收和游戏内加载是两项不同的检查。");return;}
-            string key="Loading [织途 · 互动地图 "+Bundle.Version+"]";
-            bool loaded=false,error=false,photos=false,world=false;
-            using(var f=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
-            using(var reader=new StreamReader(f,Encoding.UTF8,true)){
-                string line;
-                while((line=reader.ReadLine())!=null){
-                    if(line.Contains(key))loaded=true;
-                    if(line.Contains("实景图索引 "+Bundle.Pins+" 个点位") && line.Contains("实景关联 "+Bundle.Links+" 条"))photos=true;
-                    if(line.Contains("定位点")&&line.Contains("房间"))world=true;
-                    if((line.Contains("织途")||line.Contains("Loom.Atlas")||line.Contains("LoomAtlas"))&&
-                       (line.Contains("Exception")||line.Contains("[Error")||line.Contains("无法打开")))error=true;
-                }
-            }
-            var fresh=File.Exists(FileAt(Mod)) && File.GetLastWriteTimeUtc(path)>=File.GetLastWriteTimeUtc(FileAt(Mod)) && DiskHash(FileAt(Mod))==contents[Mod].hash;
-            info["logMatches"]=loaded&&fresh;info["photoLog"]=photos;info["mapLog"]=world;info["logWarning"]=error;
-            if(error)throw new Issue("LOG_REVIEW","日志有与织途有关的异常记录。请在本机查看 BepInEx 日志。");
-            if(!loaded||!fresh){Done("NO_CURRENT_LOG","未找到本次安装后的加载记录。等玩家正常启动游戏后再检查。");return;}
-            Done("LOADED","本次日志包含织途 "+Bundle.Version+" 的加载记录。"+(photos?"已读到图库索引。":"还没有图库索引记录。"));
-        }
+        List<ActionFile> checkedPlan;
         void CheckOrInstall(){
             bool writing=operation=="install";
             bool running=Running();info["gameRunning"]=running;
             if(operation!="verify")MustBeClosed();
             CheckManagerMode();InspectLoader();InspectMods();EnsureReady();
             var plan=Compare(false);
+            checkedPlan=plan;
             if(plan.Count==0){
                 using(var s=File.OpenRead(FileAt(Guide)))CheckLinks(s);
                 Done("VERIFIED","织途 "+Bundle.Version+" 文件完整，已校验 "+Bundle.Scenes+" 张实景图。无需重复安装。");
@@ -87,7 +68,7 @@ namespace LoomOffline {
             CheckSpace(plan);
             if(!writing){
                 Done(wantLoader?"ADD_LOADER":(string)info["installed"]=="absent"?"ADD_MOD":(string)info["installed"]==Bundle.Version?"REPAIR":"UPGRADE",
-                    wantLoader?"已确认游戏版本，将添加离线前置、F1 设置和织途。":"可以安装或更新织途，已有兼容前置将保留。");
+                    info.ContainsKey("repairLoader")?"将补齐与本包相同的前置缺失文件，保留现有文件。":wantLoader?"已确认游戏版本，将添加离线前置、F1 设置和织途。":"可以安装或更新织途，已有兼容前置将保留。");
                 return;
             }
             using(var src=new Media(this)){
@@ -100,16 +81,17 @@ namespace LoomOffline {
                 }
                 Apply(plan,src,"install");
             }
-            Done("INSTALLED","织途 "+Bundle.Version+" 已安装并校验。进游戏后按 M 或轻按 LB 打开地图。"+(managerNotice.Length==0?"按 F1 打开设置。":""));
+            Done("INSTALLED","织途 "+Bundle.Version+" 文件已写入并校验。还需启动游戏确认加载。进入存档，请先从长椅起身，再按 M 或轻按 LB，再退出游戏重新打开安装器自检。");
         }
         internal void Run(){
             info["operation"]=operation;
             try{
                 if(operation=="help"){
-                    info["commands"]=new[]{"--check","--install","--verify","--audit","--log","--uninstall","--rollback"};
-                    Done("HELP","命令后可加 --json 和 --game \"游戏目录\"。--check 为只读检查。其他选项及返回值见 使用说明.txt。");
+                    info["commands"]=new[]{"--check","--install","--verify","--audit","--log","--diagnose","--uninstall","--rollback"};
+                    Done("HELP","命令后可加 --json 和 --game \"游戏目录\"。--check 为只读检查。其他选项及返回值见 AI-INSTALL.md。");
                     return;
                 }
+                if(operation=="diagnose"){Diagnose();return;}
                 Notice(1,"正在读取本地安装清单");
                 ReadCatalog();
                 if(operation=="audit"){Audit();return;}
@@ -139,16 +121,16 @@ namespace LoomOffline {
                 case "--managed":s.managed=true;break;
                 case "--disable-old-map":s.disableOld=true;break;
                 case "--keep-other":s.allowOther=true;break;
-                case "--check":case "--install":case "--verify":case "--audit":case "--log":case "--rollback":case "--uninstall":case "--help":
+                case "--check":case "--install":case "--verify":case "--audit":case "--log":case "--diagnose":case "--rollback":case "--uninstall":case "--help":
                     Require(s.operation==null,"ARGUMENTS","一次仅指定一种操作。");s.operation=args[i].Substring(2);break;
-                default:throw new Issue("ARGUMENTS","无法识别的参数，请阅读 使用说明.txt。");
+                default:throw new Issue("ARGUMENTS","无法识别的参数，请阅读 AI-INSTALL.md。");
                 }
             }
 #if REMOVE
             if(s.operation==null)s.operation=gui?"uninstall":"help";
             Require(s.operation!="install","ARGUMENTS","安装请使用安装织途.exe。");
 #else
-            if(s.operation==null)s.operation=gui?"install":"check";
+            if(s.operation==null)s.operation=gui?"diagnose":"check";
 #endif
             return s;
         }

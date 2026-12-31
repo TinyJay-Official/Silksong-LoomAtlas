@@ -66,6 +66,7 @@ public sealed partial class Atlas {
         center=located?player:new Vector2(2600,2180);
         ScanFull();Paint();
         if(ExploreView && !CanShow(playerArea))Say("当前房间未显示 · F1 顶部可选全图");
+        Milestone(ref mapOpenedSeen,"map_opened");
     }
     public void Close(){
         if(!opened)return;
@@ -261,6 +262,21 @@ public sealed partial class Atlas {
         Vector2 v=new Vector2(a.X,-a.Y);return v.magnitude<=.23f?Vector2.zero:v;
     }
     float startedQuick=-1f;
+    bool benchNoticeSeen;
+    void RequestMap(bool controller){
+        Milestone(ref openRequestedSeen,"open_requested");
+        Open(controller);
+        if(opened)return;
+        Milestone(ref blockedSeen,"open_blocked");
+        // Leave the game's rest state and inventory input intact. Only explain a rejected request.
+        if(!Playing || settings || transit || pd.isInventoryOpen || gm.isPaused || pd.health<=0)return;
+        if(pd.atBench){
+            Milestone(ref benchNoticeSeen,"bench_blocked");
+            Say("正在长椅上休息，请起身后再打开地图");
+        }else if(!hero.CanInput() || ToolItemManager.IsInCutscene){
+            Say("请等角色可以自由行动后再打开地图");
+        }
+    }
     void Controls(){
         if(opened)scrollY=Mathf.Clamp(scrollY,0,MaxY);
         if(now<quietUntil)return;
@@ -277,7 +293,10 @@ public sealed partial class Atlas {
             if(!a.QuickMap.IsPressed)startedQuick=-1;
             if(a.QuickMap.WasPressed)startedQuick=now;
             bool longPress=holdQuick.Value && a.QuickMap.IsPressed && startedQuick>=0 && now-startedQuick>=holdTime.Value;
-            if(key || (tap.Value && lb) || combo || longPress){startedQuick=-1;Open(!key);}
+            if(key || (tap.Value && lb) || combo || longPress){
+                startedQuick=-1;
+                RequestMap(!key);
+            }
             return;
         }
         float dt=Mathf.Min(.05f,Time.unscaledDeltaTime);

@@ -16,8 +16,9 @@ namespace LoomOffline {
     sealed class Item {
         internal string group,path,hash;
         internal long size;
+        internal bool Old {get{return group=="extra";}}
         internal bool Primary {get{return group=="loom" || group=="scenes";}}
-        internal string Archive {get{return group=="scenes"?"Scenery.zip":"Components.zip";}}
+        internal string Archive {get{return Old?"Archive.zip":group=="scenes"?"Scenery.zip":"Components.zip";}}
     }
     sealed partial class Setup {
         internal const string Exe="Hollow Knight Silksong.exe", GameData="Hollow Knight Silksong_Data";
@@ -88,6 +89,8 @@ namespace LoomOffline {
                 switch(e.group){
                     case "loom":ok=n==Mod || Allowed.Any(f=>n==Config+f);break;
                     case "scenes":ok=n.StartsWith(SceneDir,StringComparison.Ordinal) && n.EndsWith(".jpg",StringComparison.Ordinal);break;
+
+                    case "extra":ok=n.StartsWith(Config+"field-photos/",StringComparison.Ordinal);break;
                     case "loader":ok=n.StartsWith(Core,StringComparison.Ordinal) || n=="winhttp.dll" || n=="doorstop_config.ini" || n==".doorstop_version";break;
                     case "manager":ok=n==Manager;break;
                 }
@@ -95,7 +98,8 @@ namespace LoomOffline {
                 contents.Add(n,e);
             }
             Require(contents.ContainsKey(Mod) && contents.ContainsKey(Guide) && contents.ContainsKey(Loader) && contents.ContainsKey(Manager)
-                && contents.Values.Count(x=>x.group=="loom")==6 && contents.Values.Count(x=>x.group=="scenes")==Bundle.Scenes,"INCOMPLETE_PACKAGE","插件或图片清单不完整。");
+                && contents.Values.Count(x=>x.group=="loom")==6 && contents.Values.Count(x=>x.group=="scenes")==Bundle.Scenes
+                && contents.Values.Count(x=>x.Old)==Bundle.History,"INCOMPLETE_PACKAGE","插件或图片清单不完整。");
         }
         sealed class Media:IDisposable {
             readonly Dictionary<string,ZipArchive> archives=new Dictionary<string,ZipArchive>();
@@ -153,7 +157,7 @@ namespace LoomOffline {
         void Audit(){
             using(var src=new Media(this)){
                 int i=0;
-                foreach(string archive in new[]{"Components.zip","Scenery.zip"}){
+                foreach(string archive in new[]{"Components.zip","Scenery.zip","Archive.zip"}){
                     Notice(1+95*i/contents.Count,"正在校验 "+archive);
                     src.Attach(archive,true);
                     foreach(Item e in contents.Values.Where(x=>x.Archive==archive)){
@@ -163,9 +167,9 @@ namespace LoomOffline {
                     }
                 }
                 using(var stream=src.Open(contents[Guide]))CheckLinks(stream);
-                info["checkedFiles"]=i;
+                info["checkedFiles"]=i;info["historicalPictures"]=Bundle.History;
             }
-            Done("PACKAGE_OK","插件、前置和完整图库已通过校验。");
+            Done("PACKAGE_OK","插件、前置和完整图库已通过校验。历史对照图独立存放，不写入游戏。");
         }
     }
 }

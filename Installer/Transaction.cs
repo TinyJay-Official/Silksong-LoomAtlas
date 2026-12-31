@@ -51,6 +51,7 @@ namespace LoomOffline {
         bool ValidBackupPath(string rel,string a,string b){
             Item e;
             if(contents.TryGetValue(rel,out e) && e.path==rel){
+                if(e.Old)return false;
                 if(e.Primary)return b==Separator || b==e.hash;
                 return a==Separator && b==e.hash;
             }

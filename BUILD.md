@@ -13,7 +13,7 @@ $game = Read-Host '游戏根目录'
 
 ## 制作完整安装包
 
-使用 Python 3.11 标准库。把下列五个文件按表中名称放入单独的输入文件夹，无需解压。构建脚本校验 SHA-256，并要求游戏版本匹配已验证的修订号 33502。如上游重新生成了压缩包，先核实来源及差异。
+使用 Python 3.11 标准库。把下列六个文件按表中名称放入单独的输入文件夹，无需解压。构建脚本校验 SHA-256，并要求游戏版本匹配已验证的修订号 33502。如上游重新生成了压缩包，先核实来源及差异。
 
 | 文件 | 来源 |
 | --- | --- |
@@ -21,12 +21,15 @@ $game = Read-Host '游戏根目录'
 | manager.zip | [Configuration Manager 18.3 BepInEx 5](https://github.com/BepInEx/BepInEx.ConfigurationManager/releases/download/v18.3/BepInEx.ConfigurationManager.BepInEx5_v18.3.zip) |
 | manager-src.zip | [Configuration Manager 对应源码](https://codeload.github.com/BepInEx/BepInEx.ConfigurationManager/zip/refs/tags/v18.3) |
 | doorstop-src.zip | [UnityDoorstop 4.3.0 对应源码](https://codeload.github.com/NeighTools/UnityDoorstop/zip/refs/tags/v4.3.0) |
-| Scenery.zip | [0.9.14.9 安装包](https://github.com/TinyJay-Official/Silksong-LoomAtlas/releases/download/v0.9.14.9/LoomAtlas-0.9.14.9-Windows-x64.zip) 内的 data/Scenery.zip |
+| Scenery.zip | [0.9.15.1 安装包](https://github.com/TinyJay-Official/Silksong-LoomAtlas/releases/download/v0.9.15.1/LoomAtlas-0.9.15.1-Windows-x64.zip) 内的 data/Scenery.zip |
+| Archive.zip | 同一份 GitHub 安装包内的 data/Archive.zip，仅含 479 张早期补拍 |
 
 ```powershell
 $inputs = Read-Host '打包输入目录'
-python .\build_release.py --game $game --inputs $inputs --out .\Build
+py -3.11 .\build_release.py --game $game --inputs $inputs --out .\Build
 ```
+
+请使用 GitHub Release 内的图库子包。其他渠道的图片即使内容相同，ZIP 元数据也可能不同。
 
 脚本重编译插件和安装器，生成安装清单与校验常量，运行离线自检。生成的 ZIP 和 SHA-256 文件位于 Build 目录。构建时间与编译器环境会影响二进制哈希。
 
@@ -39,6 +42,9 @@ $kit = Read-Host '安装器所在目录'
 $test = Read-Host '隔离测试游戏目录'
 & "$kit\安装织途.exe" --audit --json
 & "$kit\安装织途.exe" --check --game $test --json
+& "$kit\安装织途.exe" --diagnose --game $test --json
 ```
 
 在已安装本版且没有个人图片的测试副本上执行 `.\Tests\Check-Gallery.ps1 -GameRoot $test`，校验图片路径、预览数量与分阶段指引。
+
+完整包自检应返回 PACKAGE_OK，核对 4,674 个文件，其中 479 张早期补拍仅归档。诊断只读，不写入游戏目录或上传日志。测试时请勿在公开反馈中贴出完整的本机日志。

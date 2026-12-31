@@ -1,112 +1,150 @@
 ﻿using System;
 using System.Drawing;
-using System.Drawing.Drawing2D;
 using System.IO;
 using System.Threading;
 using System.Windows.Forms;
+
 namespace LoomOffline {
     sealed class InstallerForm:Form {
-        readonly Color ink=Color.FromArgb(17,21,33),line=Color.FromArgb(73,80,102),accent=Color.FromArgb(232,207,159),snow=Color.FromArgb(243,243,247);
-        readonly Font body=new Font("Microsoft YaHei UI",10f);
-        readonly Button primary=new Button(),browse=new Button(),close=new Button();
-        readonly Label title=new Label(),subtitle=new Label(),tag=new Label();
-        readonly TextBox details=new TextBox();
+        readonly Button primary,browse,close,diagnostics,refresh;
+        readonly Label title,subtitle,pathHint;
+        readonly TextBox details;
         readonly Panel track=new Panel(),bar=new Panel();
-        Setup opts;bool busy;string initialOp;
+        readonly bool remove;
+        Setup opts;
+        bool busy;
+        string next;
         internal int result=1;
         internal InstallerForm(Setup initial){
-            opts=initial;initialOp=opts.operation;
-            Text="织途  ·  "+(initialOp=="uninstall"?"卸载":"离线安装");
-            BackColor=ink;ForeColor=snow;
-            AutoScaleDimensions=new SizeF(96,96);AutoScaleMode=AutoScaleMode.Dpi;
-            ClientSize=new Size(584,384);
-            FormBorderStyle=FormBorderStyle.FixedSingle;MaximizeBox=false;StartPosition=FormStartPosition.CenterScreen;
-            ShowIcon=false;DoubleBuffered=true;
-            AddTitle(tag,32,22,505,25,"织 途    /    互 动 地 图                                        v"+Bundle.Version,10,accent);
-            AddTitle(title,29,63,527,47,initialOp=="uninstall"?"卸载织途":"准备安装",19,snow);
-            AddTitle(subtitle,32,120,518,30,"本地校验   ·   备份   ·   安装   ·   复核",10,Color.FromArgb(186,201,223));
-            track.SetBounds(34,160,516,4);track.BackColor=line;bar.SetBounds(0,0,0,4);bar.BackColor=accent;
+            opts=initial;remove=opts.operation=="uninstall";
+            SuspendLayout();
+            Theme.Init(this,690,476,"织途地图  ·  "+(remove?"卸载":"安装与检测"));
+            DoubleBuffered=true;
+            Theme.Label(this,27,15,432,32,"织 途 地 图    /    "+(remove?"安全卸载":"安装与检测"),11.1f,Theme.gold,true);
+            var version=Theme.Label(this,509,15,151,32,"v"+Bundle.Version,10.5f,Theme.gold,true);
+            version.TextAlign=ContentAlignment.MiddleRight;
+            title=Theme.Label(this,24,56,642,45,remove?"卸载织途":"正在检查游戏文件",17.3f,Theme.paper,true);
+            subtitle=Theme.Label(this,28,105,633,28,"",9.9f,Theme.muted);
+            track.SetBounds(29,140,632,4);track.BackColor=Theme.line;bar.SetBounds(0,0,1,4);bar.BackColor=Theme.gold;
             track.Controls.Add(bar);Controls.Add(track);
-            details.SetBounds(34,182,516,114);details.Font=body;details.BackColor=ink;details.ForeColor=snow;
-            details.BorderStyle=BorderStyle.None;details.Multiline=true;details.ReadOnly=true;details.TabStop=false;
-            details.ScrollBars=ScrollBars.Vertical;Controls.Add(details);
-            AddButton(browse,34,122,"选择目录",false);AddButton(close,253,103,"关闭",false);AddButton(primary,366,184,"开始",true);
+            pathHint=Theme.Label(this,28,151,632,28,"",9.4f,Theme.muted);
+            pathHint.AutoEllipsis=true;
+            details=Theme.Readout(this,28,185,634,161);
+            details.AccessibleName="本机检查结果和建议";
+            Theme.Label(this,28,354,634,35,remove?"存档、方案、个人轨迹及其他模组均保留。":"仅在本机检测。进入存档后请先从长椅起身，再按地图键。",9.4f,Theme.muted);
+            browse=Theme.Button(this,28,405,104,43,"选择目录");
+            refresh=Theme.Button(this,141,405,108,43,"重新检测");
+            diagnostics=Theme.Button(this,258,405,124,43,"诊断报告");
+            close=Theme.Button(this,391,405,87,43,"关闭");
+            primary=Theme.Button(this,487,405,175,43,"一键安装",true);
             close.Click+=delegate{Close();};
+            refresh.Click+=delegate{Run("diagnose",false,false);};
             browse.Click+=delegate{
                 using(var dialog=new OpenFileDialog()){
-                    dialog.Filter=Setup.Exe+"|"+Setup.Exe;dialog.Title="选择平时打开的丝之歌程序";
+                    dialog.Filter=Setup.Exe+"|"+Setup.Exe;dialog.Title="选择平时启动的游戏程序";
                     dialog.CheckFileExists=true;dialog.Multiselect=false;dialog.RestoreDirectory=true;
                     if(dialog.ShowDialog(this)==DialogResult.OK){
-                        opts.allowOther=false;opts.disableOld=false;opts.requested=Path.GetDirectoryName(dialog.FileName);Start();
+                        opts.requested=Path.GetDirectoryName(dialog.FileName);
+                        if(remove)PromptRemove();else Run("diagnose",false,false);
                     }
                 }
             };
+            diagnostics.Click+=delegate{
+                if(!busy && opts.report!=null)using(var w=new ReportForm(opts.report,opts.headline))w.ShowDialog(this);
+            };
             primary.Click+=delegate{
-                if(opts.info.ContainsKey("status")){
-                    if(opts.Status=="OLD_MAP")opts.disableOld=true;
-                    if(opts.Status=="OTHER_MAP")opts.allowOther=true;
-                    if(opts.Status=="RECOVERY_REQUIRED"){opts.operation="rollback";}
-                    if(opts.exit==0){Close();return;}
+                if(busy)return;
+                if(next=="finish"){Close();return;}
+                if(next=="report"){diagnostics.PerformClick();return;}
+                if(next=="browse"){browse.PerformClick();return;}
+                if(next=="rollback" && MessageBox.Show(this,"确认按上次安装备份恢复？恢复前将核对文件。","确认恢复",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                bool keep=opts.allowOther,disable=opts.disableOld;
+                if(next=="install"){
+                    string code=opts.operation=="diagnose"?opts.checkCode:opts.Status;
+                    if(code=="OLD_MAP"){
+                        if(MessageBox.Show(this,"将备份并停用列出的旧地图插件，再安装织途。继续吗？","确认处理旧地图",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                        disable=true;
+                    }
+                    if(code=="OTHER_MAP"){
+                        if(MessageBox.Show(this,"保留当前地图模组并继续安装？两个模组的热键可能冲突。","保留其他地图",MessageBoxButtons.YesNo,MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)return;
+                        keep=true;
+                    }
                 }
-                Start();
+                Run(next,keep,disable);
             };
-            Shown+=delegate{
-                if(initialOp=="uninstall"){
-                    primary.Text="确认卸载";browse.Visible=false;
-                    subtitle.Text="仅移除此版本的织途插件和随包安装的地图文件";
-                    ShowText("保留存档、勾选、轨迹、个人截图和其他插件。共享前置也会保留。如想返回上一版，请使用安装包中的回退命令。");
-                }else Start();
-            };
-            FormClosing+=delegate(object s,FormClosingEventArgs e){if(busy && e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
+            Shown+=delegate{Theme.Fit(this);if(remove)PromptRemove();else Run("diagnose",false,false);};
+            FormClosing+=delegate(object s,FormClosingEventArgs e){if(busy&&e.CloseReason==CloseReason.UserClosing)e.Cancel=true;};
+            ResumeLayout(true);
         }
-        void AddTitle(Label l,int x,int y,int w,int h,string t,float pt,Color color){
-            l.SetBounds(x,y,w,h);l.Font=new Font("Microsoft YaHei UI",pt,FontStyle.Bold);l.Text=t;
-            l.ForeColor=color;l.TextAlign=ContentAlignment.MiddleLeft;l.AutoEllipsis=true;Controls.Add(l);
+        void PromptRemove(){
+            primary.Visible=true;close.Visible=true;diagnostics.Visible=refresh.Visible=false;
+            primary.Text="确认卸载";next="uninstall";browse.Visible=true;
+            title.Text="卸载织途地图";subtitle.Text="仅移除与本版校验值一致的地图插件和随包安装的地图资源";
+            pathHint.Text=opts.requested!=null?"已选择本机游戏目录":"默认识别 Steam 中的游戏，或点击「选择目录」指定游戏。";
+            Theme.Put(details,"不会移除 BepInEx 和 F1 设置工具。修改过的文件将保留。若要退回上一版本，请按照说明使用安装包的回退命令。");
         }
-        void AddButton(Button b,int x,int width,string text,bool main){
-            b.SetBounds(x,315,width,40);b.Font=body;b.Text=text;b.FlatStyle=FlatStyle.Flat;b.FlatAppearance.BorderColor=main?accent:line;
-            b.BackColor=main?accent:ink;b.ForeColor=main?ink:snow;b.Cursor=Cursors.Hand;Controls.Add(b);
+        void Meter(int n,string msg){
+            if(n>=100)return;
+            bar.Width=Math.Max(1,track.Width*n/100);subtitle.Text=msg;
         }
-        protected override void OnPaint(PaintEventArgs e){
-            base.OnPaint(e);
-            float scale=ClientSize.Width/584f;
-            var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;g.ScaleTransform(scale,scale);
-            using(var p=new Pen(accent,1.1f)){
-                g.DrawLine(p,544,20,544,50);
-                g.DrawBezier(p,533,33,540,34,543,36,544,44);
-                g.DrawBezier(p,555,33,548,34,545,36,544,44);
-                g.DrawPolygon(p,new PointF[]{new PointF(544,19),new PointF(547,26),new PointF(544,32),new PointF(541,26)});
-            }
-        }
-        void ShowText(string value){details.Text=(value??"").Replace("\r","").Replace("\n",Environment.NewLine);details.SelectionStart=0;}
-        void UpdateStatus(int v,string t){bar.Width=Math.Max(1,track.Width*v/100);if(v<100)subtitle.Text=t;}
-        void Start(){
+        void Run(string operation,bool keep,bool disable){
             if(busy)return;
-            busy=true;primary.Visible=false;close.Visible=false;browse.Visible=false;ControlBox=false;
-            title.Text=opts.operation=="uninstall"?"正在卸载":opts.operation=="rollback"?"正在恢复":"正在安装";
-            ShowText("操作期间请保持游戏关闭。遇到目录选择或插件冲突时，会在此处提示。");
-            var job=new Setup{requested=opts.requested,operation=opts.operation,managed=opts.managed,allowOther=opts.allowOther,disableOld=opts.disableOld};
-            opts=job;
-            job.progress=(i,t)=>{BeginInvoke((Action)(()=>UpdateStatus(i,t)));};
-            ThreadPool.QueueUserWorkItem(delegate{job.Run();BeginInvoke((Action)(()=>Finished(job)));});
+            busy=true;ControlBox=false;
+            browse.Visible=primary.Visible=close.Visible=diagnostics.Visible=refresh.Visible=false;
+            var s=new Setup{requested=opts.requested,operation=operation,allowOther=keep,disableOld=disable,managed=opts.managed};
+            opts=s;
+            title.Text=operation=="diagnose"?"正在检查游戏和启动记录":operation=="uninstall"?"正在卸载":operation=="rollback"?"正在恢复":"正在安装并校验";
+            pathHint.Text=s.requested!=null?"正在核对所选游戏目录":"正在查找 Steam 安装位置";
+            Meter(1,"准备中");
+            Theme.Put(details,operation=="diagnose"?"检查游戏版本、BepInEx、地图文件、实景图库及最近的加载记录。\n\n本次检查不会修改游戏。":"操作期间请保持游戏关闭。遇到不兼容的文件时会停止并提示。");
+            s.progress=(i,t)=>{if(!IsDisposed&&IsHandleCreated)BeginInvoke((Action)(()=>Meter(i,t)));};
+            ThreadPool.QueueUserWorkItem(delegate{
+                s.Run();Setup check=null;
+                if((operation=="install" || operation=="rollback") && !remove){
+                    check=new Setup{operation="diagnose",requested=s.requested};check.Run();
+                }
+                if(IsDisposed||!IsHandleCreated)return;
+                try{BeginInvoke((Action)(()=>Finished(s,check)));}catch(InvalidOperationException){}
+            });
         }
-        void Finished(Setup s){
-            result=s.exit;busy=false;ControlBox=true;primary.Visible=true;primary.Enabled=true;
+        void Finished(Setup s,Setup check){
+            result=s.exit;busy=false;ControlBox=true;bar.Width=track.Width;
+            if(check!=null && check.exit==0 && check.report!=null){
+                s.report=check.report;s.headline=check.headline;
+            }
             bool success=s.exit==0;
-            title.Text=success?(s.Status=="VERIFIED"?"已经是完整版本":s.Status=="INSTALLED"?"安装完成":s.Status=="ROLLED_BACK"?"已还原":"卸载检查完成"):
+            title.Text=s.operation=="diagnose" && success?s.headline:success?
+                (s.Status=="VERIFIED"?"文件已完整":s.Status=="INSTALLED"?"文件安装完成  ·  待进游戏确认":s.Status=="ROLLED_BACK"?"已按备份恢复":"卸载检查完成"):
                 s.Status=="GAME_RUNNING"?"请先退出游戏":s.Status=="SELECT_GAME"?"选择游戏位置":s.Status=="OLD_MAP"||s.Status=="OTHER_MAP"?"检查其他地图插件":"暂未完成";
-            subtitle.Text=success?"织途 · "+Bundle.Version+"    /    Windows x64":"选择包含 Hollow Knight Silksong.exe 的目录";
-            string bodyText=s.Message;
-            if(s.info.ContainsKey("backup"))bodyText+="\n\n本次备份\n"+Setup.SafeLocation(Convert.ToString(s.info["backup"]));
-            if(s.Status=="OLD_MAP")bodyText+="\n继续将备份并暂时停用上面列出的旧地图，其他插件保留。";
-            if(s.Status=="OTHER_MAP")bodyText+="\n选择保留后继续，两个地图插件可能有热键冲突。";
-            if(s.Status=="VERIFIED")bodyText="按 M 或轻按 LB 打开地图。"+(s.info.ContainsKey("managerWarning")?"":"按 F1 打开插件设置。")+"\n"+bodyText;
-            ShowText(bodyText);close.Visible=!success;
-            browse.Visible=!success && s.Status!="RECOVERY_REQUIRED";
-            primary.Text=success?"完成":s.Status=="OLD_MAP"?"备份停用并继续":s.Status=="OTHER_MAP"?"保留并继续":
-                s.Status=="RECOVERY_REQUIRED"?"尝试恢复":s.Status=="SELECT_GAME"?"重新检测":"重试";
-            if(s.Status=="SELECT_GAME")opts.requested=null;
-            if(success)bar.Width=track.Width;
+            pathHint.Text=s.home!=null && s.checkCode!="SELECT_GAME" && s.Status!="SELECT_GAME"?"已选择本机游戏目录    ·    如需切换，请点击「选择目录」":"请确认包含 Hollow Knight Silksong.exe 的游戏文件夹";
+            string detail=s.Message;
+            if(s.info.ContainsKey("backup"))detail+="\n\n本次备份\n"+Setup.SafeLocation(Convert.ToString(s.info["backup"]));
+            if(s.Status=="SELECT_GAME" || s.checkCode=="SELECT_GAME")opts.requested=null;
+            primary.Visible=true;close.Visible=true;
+            browse.Visible=s.Status!="RECOVERY_REQUIRED" && s.checkCode!="RECOVERY_REQUIRED" && !(remove&&success);
+            refresh.Visible=!remove;
+            diagnostics.Visible=!remove && s.report!=null;
+            if(s.operation=="diagnose" && success){
+                bool warning=s.report.log!="ready" || s.report.setup!="VERIFIED";
+                subtitle.Text=warning?"本机自检已完成    ·    查看下方建议，或打开「诊断报告」":"本机自检已完成    ·    安装与最新启动记录都已核对";
+                next=s.canRollback?"rollback":s.canInstall?"install":s.checkCode=="SELECT_GAME"?"browse":"finish";
+                primary.Text=s.canRollback?"按备份恢复":s.canInstall?
+                    (s.checkCode=="OLD_MAP"?"备份停用并继续":s.checkCode=="OTHER_MAP"?"保留并继续":s.report.issues.Contains("plugin_missing")?"一键安装":s.report.issues.Contains("plugin_outdated")?"安装更新":"一键检测并修复"):
+                    next=="browse"?"选择游戏":"完成";
+                if(next=="browse")browse.Visible=false;
+                if(s.onlySettings && s.canInstall)primary.Text="补装 F1 设置";
+                if(next=="finish")close.Visible=false;
+            }else{
+                subtitle.Text=success?(remove?"已完成本机卸载检查":"校验只确认文件状态，游戏内加载请再检测"):"以下是安装器返回的本机信息";
+                next=success?"finish":s.Status=="RECOVERY_REQUIRED"?"rollback":s.Status=="SELECT_GAME"?"browse":
+                    s.Status=="OLD_MAP"||s.Status=="OTHER_MAP"?"install":remove?"uninstall":"diagnose";
+                primary.Text=success?"完成":next=="browse"?"选择游戏":s.Status=="OLD_MAP"?"备份停用并继续":s.Status=="OTHER_MAP"?"保留并继续":
+                    next=="rollback"?"按备份恢复":remove?"重试":"再检查";
+                if(success)close.Visible=false;
+                if(next=="browse")browse.Visible=false;
+                if(next=="diagnose")refresh.Visible=false;
+            }
+            Theme.Put(details,detail);primary.Focus();
         }
     }
 }

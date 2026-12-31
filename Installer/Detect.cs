@@ -86,7 +86,6 @@ namespace LoomOffline {
             Require(LooksLocal(requested),"SELECT_GAME","请选择本机磁盘上的完整游戏路径。");
             home=Path.GetFullPath(requested).TrimEnd('\\');
             if(Eq(Path.GetFileName(home),Exe))home=Path.GetDirectoryName(home);
-            
             Require(home.Length>3 && Directory.Exists(home) && File.Exists(FileAt(Exe)),"SELECT_GAME","所选目录中没有 "+Exe+"。");
             NoLinks(home);NoLinks(FileAt(Exe));
             Require(!Under(Here,Path.Combine(home,"BepInEx")) && !Eq(Here,Path.Combine(home,"BepInEx")),"BAD_PATH","请把安装包解压到 BepInEx 目录外。");
@@ -146,12 +145,50 @@ namespace LoomOffline {
                  || new[]{"start_game_bepinex.sh","r2modman.yml","modmanager.yml","BepInEx/manager.cfg","MelonLoader"}.Any(k=>File.Exists(FileAt(k)) || Directory.Exists(FileAt(k)));
             Require(!manager,"MANAGED_PROFILE","发现外部加载器或模组管理器配置。请先确认实际启用的配置，本程序仅处理游戏目录直装。");
         }
+        // Only fill missing files if the existing loader is demonstrably
+        // this exact distribution. Never replace a custom hook or config.
+        bool KnownPartial(){
+            if(!File.Exists(FileAt(Loader)) || !File.Exists(FileAt("doorstop_config.ini")))return false;
+            foreach(var alias in new[]{"version.dll","winmm.dll","dinput8.dll","dxgi.dll","doorstop_config_alt.ini"})
+                if(File.Exists(FileAt(alias)))return false;
+            int known=0,missing=0;
+            foreach(Item e in contents.Values.Where(k=>k.group=="loader")){
+                var file=FileAt(e.path);NoLinks(file);
+                if(Directory.Exists(file))return false;
+                if(!File.Exists(file)){missing++;continue;}
+                if(Hash(file)!=e.hash)return false;
+                known++;
+            }
+            return known>=6 && missing>0;
+        }
         void InspectLoader(){
+            try{InspectExistingLoader();}
+            catch(Issue e){
+                if(e.Code!="CHECK_LOADER" || !KnownPartial())throw;
+                wantLoader=true;info["loader"]="repair 5.4.23.2";info["repairLoader"]=true;
+            }
+        }
+        // Permit a clean loader install for the common manual-DLL-only case.
+        // An unknown plugin or hook must still force manual review.
+        bool JustMap(string directory){
+            NoLinks(directory);
+            var entries=Directory.GetFileSystemEntries(directory);
+            if(entries.Length!=1 || !Eq(entries[0],FileAt(Mod)))return false;
+            NoLinks(entries[0]);
+            return File.Exists(entries[0]) && new FileInfo(entries[0]).Length==contents[Mod].size
+                && Hash(entries[0])==contents[Mod].hash;
+        }
+        void InspectExistingLoader(){
             string loader=FileAt(Loader),ini=FileAt("doorstop_config.ini"),hook=FileAt("winhttp.dll");
             NoLinks(loader);NoLinks(ini);NoLinks(hook);
             if(!File.Exists(loader)){
                 bool occupied=new[]{"BepInEx/core","BepInEx/patchers","BepInEx/plugins","doorstop_libs","doorstop_config.ini","winhttp.dll","version.dll","winmm.dll","dinput8.dll","dxgi.dll",".doorstop_version","doorstop_config_alt.ini"}.Any(
-                    n=>File.Exists(FileAt(n)) || (Directory.Exists(FileAt(n)) && Directory.EnumerateFileSystemEntries(FileAt(n)).Any()));
+                    n=>{
+                        string p=FileAt(n);
+                        NoLinks(p);
+                        return File.Exists(p) || (Directory.Exists(p) && Directory.EnumerateFileSystemEntries(p).Any() &&
+                            (n!="BepInEx/plugins" || !JustMap(p)));
+                    });
                 Require(!occupied,"CHECK_LOADER","已有启动文件、其他插件或不完整的前置。请先核实加载方式，安装程序不会覆盖现有启动文件。");
                 wantLoader=true;info["loader"]="add 5.4.23.2";return;
             }
