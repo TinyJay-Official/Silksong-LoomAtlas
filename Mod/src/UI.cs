@@ -229,7 +229,7 @@ public sealed partial class Atlas {
         if(modal && !editing && !finding && options.Count==0 && detail!=null){
             string zoomHint=HasGallery?(padMode?"A 放大   ↑ ↓ 切图    ":"单击放大   滚轮切图    "):"";
             string turn=pageCount>1?"← → 翻页    ":"";
-            note=zoomHint+turn+(padMode?"RB 标记    X 引路":"C 标记    N 引路")+(CanTeleport(detail)?(padMode?"    Y 传送":"    T 传送"):"")+(padMode?"    B 返回":"    Esc 返回");
+            note=zoomHint+turn+(padMode?"RB 标记    X 引路":"C 标记    N 引路")+(Block(detail)==""?(padMode?"    Y 传送":"    T 传送"):"")+(padMode?"    B 返回":"    Esc 返回");
         }
         if(audit && !modal)note="固定方案  ·  全勾不保证 100%     "+(padMode?(browseList?"RB 返回地图":"X 缺项    ↓ 后按 RB 退出补漏    LB 关闭"):allKey.Value+" 缺项     R 退出补漏");
         if(artWork!=null && !modal)note="正在准备游戏图标，临时以菱形显示点位    ·    "+note;

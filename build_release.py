@@ -14,7 +14,7 @@ from tempfile import TemporaryDirectory
 import zipfile
 
 ROOT = Path(__file__).resolve().parent
-VERSION = '0.9.15.1'
+VERSION = '0.9.15.2'
 ASSET = 'LoomAtlas-' + VERSION + '-Windows-x64'
 PREFIX = 'BepInEx/config/LoomAtlas/'
 MOD = 'BepInEx/plugins/LoomAtlas.dll'
@@ -145,6 +145,7 @@ def main():
     cli.add_argument('--game', required=True, type=Path, help='Game root with BepInEx 5')
     cli.add_argument('--inputs', required=True, type=Path, help='Six pinned ZIPs (see BUILD.md)')
     cli.add_argument('--out', type=Path, default=ROOT / 'Build')
+    cli.add_argument('--tested-plugin-sha256', help='Reuse Mod/LoomAtlas.dll only if it matches this tested SHA-256')
     args = cli.parse_args()
     args.out.mkdir(exist_ok=True, parents=True)
     target = args.out / (ASSET + '.zip')
@@ -155,8 +156,12 @@ def main():
     require(digest(game_data / 'Managed/Assembly-CSharp.dll') == GAME and
             digest(game_data / 'StreamingAssets/aa/StandaloneWindows64/maps_assets_all.bundle') == MAPS,
             'This build only supports the tested game revision 33502')
-    subprocess.run([shutil.which('pwsh.exe') or 'powershell.exe', '-NoProfile', '-NonInteractive', '-File',
-                    ROOT / 'Mod/Build.ps1', '-GameRoot', args.game.resolve()], check=True)
+    if args.tested_plugin_sha256 is not None:
+        require(re.fullmatch(r'[0-9a-fA-F]{64}', args.tested_plugin_sha256) and
+                digest(ROOT / 'Mod/LoomAtlas.dll') == args.tested_plugin_sha256.upper(), 'Tested plugin mismatch')
+    else:
+        subprocess.run([shutil.which('pwsh.exe') or 'powershell.exe', '-NoProfile', '-NonInteractive', '-File',
+                        ROOT / 'Mod/Build.ps1', '-GameRoot', args.game.resolve()], check=True)
     with TemporaryDirectory(dir=args.out) as td:
         root = Path(td)
         out = root / ASSET

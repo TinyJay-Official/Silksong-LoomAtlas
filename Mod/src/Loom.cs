@@ -62,7 +62,7 @@ public sealed partial class PathNode {
 }
 public enum Corner {左上,右上,左下,右下}
 public enum Chord {跳跃,攻击,冲刺,投掷}
-[BepInPlugin("local.loomatlas","织途 · 互动地图","0.9.15.1")]
+[BepInPlugin("local.loomatlas","织途 · 互动地图","0.9.15.2")]
 [BepInDependency("com.bepis.bepinex.configurationmanager",BepInDependency.DependencyFlags.SoftDependency)]
 public sealed partial class Atlas:BaseUnityPlugin {
     internal static Atlas inst;
@@ -179,6 +179,10 @@ public sealed partial class Atlas:BaseUnityPlugin {
             foreach(var suffix in new[]{"ListenForQuickMap","ListenForQuickMapV2"}){
                 var t=typeof(GameManager).Assembly.GetType("HutongGames.PlayMaker.Actions."+suffix);
                 if(t!=null)Patch(AccessTools.DeclaredMethod(t,"OnUpdate"),"VanillaMap",false);
+            }
+            foreach(var action in new[]{"ListenForInventoryShortcut","ListenForInventory"}){
+                var type=typeof(GameManager).Assembly.GetType("HutongGames.PlayMaker.Actions."+action);
+                Patch(type==null?null:AccessTools.DeclaredMethod(type,"OnUpdate"),"AllowInventoryInput",false);
             }
             Patch(AccessTools.Method(typeof(InputHandler),"SetCursorVisible",new[]{typeof(bool)}),"CursorGate",false);
             Patch(AccessTools.DeclaredMethod(typeof(GameManager),"StartNewGame"),"NewSave",true);

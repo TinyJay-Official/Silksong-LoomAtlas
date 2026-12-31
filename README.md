@@ -4,11 +4,11 @@
 
 在游戏里查找收集品、追踪已接任务、对照实景图找路。还差一块面具碎片？打开地图勾选「面具碎片」，用 **H** 隐藏已完成的点位，点开剩下的标记查看获取提示。
 
-**[下载 Windows 一键安装包](https://github.com/TinyJay-Official/Silksong-LoomAtlas/releases/download/v0.9.15.1/LoomAtlas-0.9.15.1-Windows-x64.zip)**　·　[版本说明及校验文件](https://github.com/TinyJay-Official/Silksong-LoomAtlas/releases/latest)　·　[完整使用说明](USAGE.txt)
+**[下载 Windows 一键安装包](https://github.com/TinyJay-Official/Silksong-LoomAtlas/releases/download/v0.9.15.2/LoomAtlas-0.9.15.2-Windows-x64.zip)**　·　[版本说明及校验文件](https://github.com/TinyJay-Official/Silksong-LoomAtlas/releases/latest)　·　[完整使用说明](USAGE.txt)
 
 **快速开图**　等角色能自由行动后，长按 **Tab** 约 **0.5 秒**，或轻按手柄 **LB**。键盘也可以短按 **M**。
 
-> **0.9.15.1 提示**　若按 M 后出现「请先关闭背包」，请先关闭织途，再退出底下的游戏原生地图。回到游戏后长按 Tab 或轻按 LB 重开即可。[查看传送设置](#快速传送)
+> **0.9.15.2 更新**　修复了按 M 同时打开织途和游戏原生地图的问题。现在使用默认键位就能开图，长按 Tab 和轻按 LB 也照常可用。[查看传送设置](#快速传送)
 
 📺 **[去 B 站看视频](https://www.bilibili.com/video/BV1AR2MzhEzC)**　如果「织途」帮你少走了弯路，欢迎关注 **小洁随笔**，顺手给视频来个**一键三连**（点赞、投币、收藏）。谢谢支持！
 
@@ -45,7 +45,7 @@
 
 首次安装默认显示全图。想保留探索体验，可在打开地图前按 **F1** 切到探索模式。
 
-1. 退出游戏。在 Releases 下载 **LoomAtlas-0.9.15.1-Windows-x64.zip**，完整解压到独立文件夹。GitHub 自动生成的 Source code 压缩包只供开发者使用。
+1. 退出游戏。在 Releases 下载 **LoomAtlas-0.9.15.2-Windows-x64.zip**，完整解压到独立文件夹。GitHub 自动生成的 Source code 压缩包只供开发者使用。
 2. 双击 **安装织途.exe**。程序会先在本机检查安装状态，按提示选择安装或更新。找不到或发现多份时，选择平时使用的 `Hollow Knight Silksong.exe`。
 3. 提示安装完成后，从 Steam 进入存档。等角色能自由移动时，长按 **Tab** 约 0.5 秒或轻按手柄 **LB** 打开地图。
 
@@ -81,7 +81,7 @@
 
 ## 打不开地图时
 
-**按 M 同时打开两张地图**　0.9.15.1 的 M 可能与游戏原生地图快捷键冲突。除了长按 Tab，也可以在 **F1 → 织途 · 互动地图 → 控制 → 地图按键** 改用空闲键，例如 F8。保留游戏原有键位即可。
+**旧版按 M 同时打开两张地图**　请更新到 0.9.15.2。暂时无法更新时，先退出两张地图，等角色能自由移动后长按 Tab 或轻按 LB 打开织途。
 
 若长椅上出现提示，先起身再开图。仍无反应时，退出游戏并重新打开 **安装织途.exe**，选择 **诊断报告**。检查结果会区分文件是否齐全、插件是否加载、开图请求是否被游戏状态拦下。诊断仅在本机运行，可自行复制或保存摘要。
 

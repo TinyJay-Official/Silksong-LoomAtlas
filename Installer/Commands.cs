@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: AssemblyCompany("LoomAtlas")]
 [assembly: AssemblyProduct("织途 · 互动地图")]
 [assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("0.9.15.1")]
+[assembly: AssemblyFileVersion("0.9.15.2")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2")]
 
 namespace LoomOffline {

@@ -43,6 +43,22 @@ public sealed partial class Atlas {
         var d=device;if(d==null)return false;var b=d.GetControl(key);return b!=null && b.IsPressed;
     }
     static bool Press(KeyCode k){return k!=KeyCode.None && Input.GetKeyDown(k);}
+    int mapInputFrame=-1;
+    // PlayMaker may run before or after Update. Disabling the action set doesn't
+    // clear a press already sampled by InControl. Only arbitrate input here:
+    // never change inventory flags, pause state or the game's bindings.
+    static bool AllowInventoryInput(){
+        var a=inst;
+        if(!a || !a.isActiveAndEnabled)return true;
+        if(a.opened || a.mapInputFrame==Time.frameCount)return false;
+        return !a.ClaimMapPress();
+    }
+    bool ClaimMapPress(){
+        if(!Press(openKey.Value) && !(tap.Value && Down(Key.LeftBumper)))return false;
+        if(!Application.isFocused || native==null || settings || !Ready())return false;
+        mapInputFrame=Time.frameCount;
+        return true;
+    }
     bool Ready(){return !transit && Playing && !gm.isPaused && Time.timeScale>0 && !pd.isInventoryOpen && pd.health>0 && hero.CanInput() && !ToolItemManager.IsInCutscene;}
     void LateUpdate(){
         if(!opened||!Application.isFocused)return;
@@ -70,6 +86,7 @@ public sealed partial class Atlas {
     }
     public void Close(){
         if(!opened)return;
+        mapInputFrame=Time.frameCount;
         if(viaScore)RestoreScoreView();
         EndNaming();scorePanel=scoreQuick=viaScore=false;editing=false;EndFind();highlight=null;ReleaseGallery();
         opened=false;closedAt=now;largePhoto=false;detail=null;options.Clear();pressed=false;browseList=false;
@@ -279,7 +296,11 @@ public sealed partial class Atlas {
     }
     void Controls(){
         if(opened)scrollY=Mathf.Clamp(scrollY,0,MaxY);
-        if(now<quietUntil)return;
+        if(now<quietUntil){
+            // A repeat during debounce belongs to the map even though it won't reopen it.
+            if(!opened)ClaimMapPress();
+            return;
+        }
         if(!opened){
             if(Press(captureKey.Value) && target!=null && hero.CanInput()){
                 if(target.room.s!=here)Say("到目标所在房间后可以保存定位图");
